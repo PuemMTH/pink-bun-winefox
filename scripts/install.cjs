@@ -24,7 +24,7 @@ const models = [
   "pink_bun_winefox_square_eyes",
   "pink_bun_winefox_white_square_eyes",
 ];
-if (!values["square-eyes"]) models.push("satou_aunt");
+if (!values["square-eyes"]) models.push("satou_aunt", "saotome_noa");
 const legacySkin = path.join("textures", "skin.png");
 const build = path.join(root, "dist");
 for (const name of models) fs.accessSync(path.join(build, name, "ysm.json"));

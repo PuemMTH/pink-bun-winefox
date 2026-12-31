@@ -51,7 +51,14 @@ module.exports = function auntOutfit({ geo, arm, atlas, width, height, animation
         if (material === "pink" && !horizontal) {
           const crease = down > 0.38 && Math.abs(across - (0.41 + down * 0.31)) < 0.19;
           shade += Number(detail === "fold" && crease);
-          shade += Number(detail === "hem" && row === h - 1);
+          // Pleats run down the skirt from a shadow cast by the sash. The last
+          // rows carry a dark seam above a pale trim.
+          if (detail === "pleat" || detail === "hem") {
+            shade += Number(column % 3 === 2) + Number(column % 6 === 5);
+            shade += Number(detail === "pleat" && row === 0);
+          }
+          if (detail === "hem" && row === h - 1) return colors.cream[side ? 2 : 1];
+          if (detail === "hem" && row === h - 2) return colors.pink[4];
         } else if (material === "bandage" && !horizontal) {
           // Overlapping fabric stripes are texels on one fitted surface.
           shade += Number((row + (column >= Math.ceil(w / 2) ? 1 : 0)) % 3 === 2) * 2;
@@ -101,7 +108,6 @@ module.exports = function auntOutfit({ geo, arm, atlas, width, height, animation
   // Preserve the separate Matured skirt panels and their motion. The inner
   // dress surface replaces the stock overlapping apron in front.
   const skirt = new Set(["clothe"]);
-  const folds = new Set(["FM1", "FR1", "FL1", "RM2", "LM2", "BR2", "BL2"]);
   for (const bone of bones) {
     if (!skirt.has(bone.parent)) continue;
     skirt.add(bone.name);
@@ -110,8 +116,23 @@ module.exports = function auntOutfit({ geo, arm, atlas, width, height, animation
       continue;
     }
     for (const cube of bone.cubes || [])
-      cube.uv = fabric(cube.size, "pink", cube.origin[1] < 11 ? "hem" : folds.has(bone.name) ? "fold" : undefined);
+      cube.uv = fabric(cube.size, "pink", cube.origin[1] < 11 ? "hem" : "pleat");
   }
+  // A sash marks the waist, with a bow at the back where players see it most.
+  by.UpBody.cubes.push(
+    box([-3.9, 23.75, -2.62], [7.8, 1.15, 5.24], "cream"),
+    ...[[-2.4, 14], [0.3, -14]].map(([x, roll]) => ({
+      ...box([x, 23.4, 2.55], [2.1, 1.7, 0.45], "cream"),
+      rotation: [0, 0, roll],
+      pivot: [0, 24.3, 2.7],
+    })),
+    ...[[-1.35, -7], [0.35, 7]].map(([x, roll]) => ({
+      ...box([x, 20.4, 2.75], [1, 3.6, 0.3], "cream"),
+      rotation: [7, 0, roll],
+      pivot: [0, 24.3, 2.7],
+    })),
+    box([-0.5, 23.75, 2.6], [1, 1.1, 0.6], "gold"),
+  );
 
   // Lift and deepen the whole skirt for crouch walking so the hem clears
   // the heels and knees while the adjacent pleats move together.

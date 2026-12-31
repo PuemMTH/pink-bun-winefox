@@ -260,8 +260,10 @@ def pose_for(
         animation = animations.get(name)
         if not animation:
             continue
-        duration = float(animation.get("animation_length", 1)) or 1
-        local_time = time if name == clip else time % duration
+        # Layers without a length run on, as they do in Model Studio.
+        duration = float(animation.get("animation_length") or 0)
+        wraps = name != clip and duration > 0 and animation.get("loop")
+        local_time = time % duration if wraps else time
         context = {
             "query.anim_time": local_time,
             "q.anim_time": local_time,

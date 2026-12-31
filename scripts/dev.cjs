@@ -8,6 +8,7 @@ function rebuild() {
   for (const script of [
     "src/build.cjs",
     "src/build-aunt.cjs",
+    "src/build-noa.cjs",
     "scripts/check.cjs",
     ...(install ? ["scripts/install.cjs"] : []),
   ]) {

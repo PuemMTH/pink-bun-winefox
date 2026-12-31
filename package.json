@@ -9,14 +9,16 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node src/build.cjs && npm run build:aunt",
+    "build": "node src/build.cjs && npm run build:aunt && npm run build:noa",
     "build:aunt": "node src/build-aunt.cjs",
+    "build:noa": "node src/build-noa.cjs",
     "check": "node scripts/check.cjs",
     "test": "npm run build && npm run check",
     "dev": "node scripts/dev.cjs",
     "install:model": "npm run build && node scripts/install.cjs",
     "pack": "npm test && node scripts/pack.cjs",
     "pack:aunt": "node src/build-aunt.cjs --pack",
+    "pack:noa": "node src/build-noa.cjs --pack",
     "build:viewer": "npm run build && node scripts/build-viewer.cjs",
     "viewer": "npm run build:viewer && node scripts/serve-viewer.cjs",
     "check:viewer": "node scripts/check-viewer.mjs",

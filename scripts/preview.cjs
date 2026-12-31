@@ -20,13 +20,23 @@ module.exports = function preview(
       (ancestor(b, "LeftEyelidBase") ||
         ancestor(b, "RightEyelidBase") ||
         ancestor(b, "Mouth"));
-    const hideCustom = !running && b.name.startsWith("CustomRun");
+    const hideCustom =
+      !running &&
+      ["CustomRunFace", "CustomRunIrisLeft", "CustomRunIrisRight"].some((n) =>
+        ancestor(b, n),
+      );
     if (
       hideNormal ||
       hideCustom ||
       ["kongju", "jingya", "xiao"].some((n) => ancestor(b, n))
     )
       delete b.cubes;
+    // The closed mouth rests inside the head until the standing clip moves it out.
+    if (b.name === "weixiao")
+      for (const q of b.cubes || []) {
+        q.origin[2] -= 1;
+        if (q.pivot) q.pivot[2] -= 1;
+      }
     for (const q of b.cubes || [])
       if (q.inflate) {
         q.origin = q.origin.map((v) => v - q.inflate);
@@ -37,7 +47,7 @@ module.exports = function preview(
   function rotate(v, r, p = [0, 0, 0]) {
     let [x, y, z] = v.map((n, i) => n - p[i]);
     for (let a = 0; a < 3; a++) {
-      const t = (-(r?.[a] || 0) * Math.PI) / 180,
+      const t = ((a === 1 ? 1 : -1) * (r?.[a] || 0) * Math.PI) / 180,
         c = Math.cos(t),
         s = Math.sin(t);
       if (a === 0) [y, z] = [y * c - z * s, y * s + z * c];
@@ -130,7 +140,7 @@ module.exports = function preview(
         ].map((v) => {
           v = v.map((n, i) => o[i] + n * s[i]);
           v = world(rotate(v, q.rotation, q.pivot), b);
-          v = rotate(v, [-2, -12, 0]);
+          v = rotate(v, [-2, 12, 0]);
           return [rw / 2 + v[0] * 20, rh - 50 - v[1] * 20, v[2]];
         });
       for (const [f, inds] of Object.entries(faces)) {

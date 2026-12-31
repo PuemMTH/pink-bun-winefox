@@ -11,11 +11,14 @@ const out = path.join(root, "dist/pink_bun_winefox");
 const whiteOut = path.join(root, "dist/pink_bun_winefox_white");
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.mkdirSync(path.join(root, "docs"), { recursive: true });
-if (!fs.existsSync(out))
-  fs.cpSync(base, out, {
-    recursive: true,
-    filter: (source) => path.relative(base, source) !== "avatar",
-  });
+// Start clean so vendor edits always arrive and deleted files never get packed.
+for (const folder of [out, whiteOut])
+  for (const stale of [folder, `${folder}_square_eyes`])
+    fs.rmSync(stale, { recursive: true, force: true });
+fs.cpSync(base, out, {
+  recursive: true,
+  filter: (source) => path.relative(base, source) !== "avatar",
+});
 const read = (p) => JSON.parse(fs.readFileSync(path.join(base, p), "utf8"));
 const geo = read("models/main.json"),
   bones = geo["minecraft:geometry"][0].bones,
@@ -89,6 +92,11 @@ for (const b of bones) {
       }
   }
 }
+// The blazer's lower hem swings through the skirt when the chest turns.
+// The waistband already covers this gap, so remove the three hem pieces.
+const hem = by.jk2.cubes.filter((q) => q.origin[1] < 20);
+assert.equal(hem.length, 3, "Expected the three lower blazer hem pieces");
+by.jk2.cubes = by.jk2.cubes.filter((q) => !hem.includes(q));
 // The New Year/Hanfu Wine Fox crowns use a few stepped solids. Reuse that construction
 // from the JK crown, mirrored into a bun; retain the JK UVs and its original hair shading.
 const crown = read("models/main.json")
@@ -96,7 +104,7 @@ const crown = read("models/main.json")
   .cubes.filter((q) => q.origin[1] >= 38.9);
 for (const s of [-1, 1]) {
   const name = s < 0 ? "CustomBunRight" : "CustomBunLeft",
-    center = [s * 4.9, 39.8, 0.5];
+    center = [s * 5.35, 41.5, 0.4];
   const b = { name, parent: "Head", pivot: center, cubes: [] };
   bones.push(b);
   by[name] = b;
@@ -118,7 +126,8 @@ for (const s of [-1, 1]) {
       ];
       delete q.rotation;
       delete q.pivot;
-      recolor(q, "pink");
+      // The shaded underside separates the bun from the crown it sits on.
+      recolor(q, !upper && original.origin[1] > 39 ? "pinkshadow" : "pink");
       b.cubes.push(q);
     }
 }
@@ -126,20 +135,23 @@ for (const s of [-1, 1]) {
 const ribbon = {
   name: "CustomRibbon",
   parent: "Head",
-  pivot: [4.5, 38, -0.75],
+  pivot: [5.5, 38.5, -0.7],
 };
 bones.push(ribbon);
 by[ribbon.name] = ribbon;
-for (let j = 0; j < 7; j++)
-  add(
-    ribbon.name,
-    [4.5, 37.3 + j * 0.38, -0.75],
-    [0.38, 0.32, 1.65],
-    "white",
-    [0, 0, -12],
-  );
-add(ribbon.name, [4.65, 33.1, -0.9], [1.05, 5.3, 0.35], "red", [0, 0, -10]);
-add(ribbon.name, [4.8, 32.9, -0.94], [0.12, 5.5, 0.1], "white", [0, 0, -10]);
+// It lies outside the side hair, hanging from a small knot below the bun.
+// All pitches turn around the knot, so the loops and tails fan out from it.
+const knot = [5.8, 38.3, -0.7];
+for (const [x, y, z, w, h, d, color, pitch] of [
+  [5.5, 37.75, -2.35, 0.5, 1.15, 1.5, "red", 20],
+  [5.5, 37.75, -0.55, 0.5, 1.15, 1.5, "red", -20],
+  [5.55, 37.85, -1.1, 0.65, 0.9, 0.8, "red", 0],
+  [5.46, 34.1, -1.15, 0.28, 3.9, 0.9, "red", 11],
+  [5.47, 33.8, -1.15, 0.28, 0.3, 0.9, "white", 11],
+  [5.52, 35.1, -1.15, 0.28, 2.9, 0.9, "red", -13],
+  [5.53, 34.8, -1.15, 0.28, 0.3, 0.9, "white", -13],
+])
+  add(ribbon.name, [x, y, z], [w, h, d], color, [pitch, 0, 0], knot);
 // Vest, collars, piping and gold buttons are fitted over the original school jacket.
 add("jk", [-2.3, 20.5, -2.45], [4.6, 8.2, 0.24], "vest");
 for (const s of [-1, 1]) {
@@ -237,6 +249,39 @@ for (const g of arm["minecraft:geometry"]) {
       if (q.origin && q.origin[1] > 17)
         recolor(q, q.origin[1] < 19 ? "white" : "sleeve");
 }
+// The fox rig paints paw pads on its hands. Copy those faces to free texels
+// and blend the pad colors into the surrounding skin.
+function cleanHands(files, pixels, width) {
+  const skin = { eb8f88: "fcdcc8", f5ae9e: "fbc9b6" };
+  const [u, v] = [1793, 504];
+  let index = 0;
+  for (const file of files)
+    for (const { bones: rig } of file["minecraft:geometry"])
+      for (const { name, cubes = [] } of rig) {
+        if (!/^(Left|Right)ForeArm$/.test(name)) continue;
+        const hand = cubes.reduce((low, q) => (q.origin[1] < low.origin[1] ? q : low));
+        for (const [face, area] of Object.entries(hand.uv)) {
+          if (face === "up") continue;
+          const x = u + index++ * 5;
+          const [w, h] = area.uv_size;
+          const left = Math.min(area.uv[0], area.uv[0] + w);
+          const top = Math.min(area.uv[1], area.uv[1] + h);
+          for (let row = -1; row <= 3; row++)
+            for (let column = -1; column <= 3; column++) {
+              const sx = left + Math.min(2, Math.max(0, column));
+              const sy = top + Math.min(2, Math.max(0, row));
+              const from = (sy * width + sx) * 4;
+              const hex = pixels.toString("hex", from, from + 3);
+              Buffer.from((skin[hex] ?? hex) + "ff", "hex").copy(
+                pixels,
+                ((v + row) * width + x + column) * 4,
+              );
+            }
+          area.uv = [w < 0 ? x + 3 : x, h < 0 ? v + 3 : v];
+        }
+      }
+  assert(index > 0 && u + index * 5 <= width, "Hand texels exceeded their atlas row");
+}
 const meta = read("ysm.json");
 meta.metadata = {
   name: config.name,
@@ -267,6 +312,7 @@ const materialResult = nativeMaterials.finish();
 atlas = materialResult.pixels;
 runFace.paint(atlas, W);
 const { addExpressions, expressions } = require("./expressions.cjs");
+const { satouIdle } = require("./idle.cjs");
 const {
   makePhotoAnimations,
   photoPoseLabels,
@@ -274,12 +320,15 @@ const {
 const extra = read(meta.files.player.animation.extra);
 const wheelFaces = addExpressions(geo, atlas, W);
 require("./head-fit.cjs")({ geo, animations, atlas, width: W });
+require("./hair-back.cjs")({ geo, atlas, width: W });
+cleanHands([geo, arm], atlas, W);
 const fitUpper = require("./upper-fit.cjs");
 fitUpper({ geo, atlas, width: W, mat, model: "school" });
 const wheelPhotos = makePhotoAnimations(
   animations.animations,
   bones.map((b) => b.name),
 );
+satouIdle(geo, animations);
 for (const clip of Object.values(extra.animations)) {
   // The extra wheel can stand in for the main clip. Always reset sprint visibility.
   clip.bones ??= {};
@@ -302,6 +351,9 @@ write("models/main.json", geo);
 write("models/arm.json", arm);
 write(meta.files.player.animation.main, animations);
 write(meta.files.player.animation.extra, extra);
+const guns = read(meta.files.player.animation.tac);
+require("./aim-wink.cjs").aimWink(guns);
+write(meta.files.player.animation.tac, guns);
 for (let y = 0; y < 256; y++)
   assert(
     atlas
@@ -342,6 +394,10 @@ fs.appendFileSync(
 );
 fs.appendFileSync(
   path.join(out, "ADAPTATION.txt"),
+  "Revision: buns enlarged again and raised clear of the crown; side ribbon rebuilt as a bow outside the hair; layered locks added to the back hair; paw pads removed from the hands; lower blazer hem removed; clearer wheel expressions and a new standing loop.\n",
+);
+fs.appendFileSync(
+  path.join(out, "ADAPTATION.txt"),
   "Revision: bow geometry and every bow pivot moved 1.5 model units forward to clear the added vest during animation.\n",
 );
 fs.appendFileSync(
@@ -370,13 +426,11 @@ fs.appendFileSync(
 );
 fs.appendFileSync(
   path.join(out, "ADAPTATION.txt"),
-  "Revision: refined lash and mouth colors, back hair shading and trailing lock motion, fitted the school collar and posed the skirt joins for swimming and crouching.\nRevision: replaced the wide open mouth with a single small pixel cutout, preserving the inherited jump and expression timing.\n",
+  "Revision: refined lash and mouth colors, back hair shading and trailing lock motion, fitted the school collar and posed the skirt joins for swimming and crouching.\nRevision: replaced the wide open mouth with a single small pixel cutout, preserving the inherited jump and expression timing.\nRevision: the left eye closes while aiming a gun, and the sprint face stays hidden in gun and carry poses. Closed eyes sit higher.\n",
 );
 // Previews are independent of the game installation; they do not mutate model files.
 png.write(path.join(out, "textures/pink_bun.png"), W, H, atlas);
 const preview = require("../scripts/preview.cjs");
-preview(geo, atlas, W, H, path.join(root, "docs/preview.png"), false);
-preview(geo, atlas, W, H, path.join(root, "docs/preview-run-face.png"), true);
 
 const whiteGeo = structuredClone(geo);
 const whiteArm = structuredClone(arm);
@@ -406,15 +460,7 @@ write(whiteMeta.files.player.animation.main, whiteAnimations, whiteOut);
 png.write(path.join(whiteOut, "textures/pink_bun.png"), W, H, whiteAtlas);
 fs.appendFileSync(
   path.join(whiteOut, "ADAPTATION.txt"),
-  "White Shirt: long collared shirt, lilac pixel shading, and bare feet. Refined the seated and crouched hems, darkened the placket and padded UV edges on the sleeves and legs.\n",
-);
-preview(
-  whiteGeo,
-  whiteAtlas,
-  W,
-  H,
-  path.join(root, "docs/preview-white.png"),
-  false,
+  "White Shirt: long collared shirt with a red ribbon tie, lilac pixel shading, pixel-shaded knees, short shorts under the hem and pink slippers. Refined the seated and crouched hems, darkened the placket and padded UV edges on the sleeves and legs.\n",
 );
 
 const squareEyes = require("./square-eyes.cjs");
@@ -450,6 +496,13 @@ for (const [
   });
   pruneTexture(variantAtlas, W, H, [variantGeo, playerArm]);
   variantGeo["minecraft:geometry"][0].description.identifier += "_square_eyes";
+  // The README shows the models it offers for download.
+  const picture = (name, running) =>
+    preview(variantGeo, variantAtlas, W, H, path.join(root, "docs", name), running);
+  if (folder === out) {
+    picture("preview.png", false);
+    picture("preview-run-face.png", true);
+  } else picture("preview-white.png", false);
   variantMeta.metadata.tips += " · Square Eyes";
   fs.cpSync(folder, variant, {
     recursive: true,
@@ -465,6 +518,10 @@ for (const [
     "Square Eyes: reshaped normal and wheel expressions with dark stepped lashes and rectangular red irises; sprint and spiral expressions use square spiral pupils. Eye highlights use YSM's native ysmGlow groups.\n",
   );
 }
+
+const { closedLash } = require("./closed-lash.cjs");
+for (const folder of [out, whiteOut])
+  for (const model of [folder, `${folder}_square_eyes`]) closedLash(model);
 
 // Validate real output, not the temporary preview representation.
 const written = JSON.parse(

@@ -128,8 +128,8 @@ assert.deepEqual(poseClips({ run: {}, custom_pose: {}, parallel: {} }), [
   "run",
   "custom_pose",
 ]);
-assert.equal(character.stats.cubes, 299);
-assert.equal(character.stats.triangles, 3508);
+assert.equal(character.stats.cubes, 308);
+assert.equal(character.stats.triangles, 3616);
 character.update("run", 0.2);
 assert.equal(character.bones.get("CustomRunIrisLeft").group.scale.x, 1);
 assert.equal(character.bones.get("LeftEyelidBase").group.scale.x, 0);
@@ -235,7 +235,7 @@ actors[0].visible = false;
 assert.equal(shownIn(actors[0], "0"), false);
 actors[0].character.dispose();
 actors[1].character.update("walk", 0.5); // Disposing one actor cannot invalidate another.
-assert.equal(actors[1].character.stats.cubes, 299);
+assert.equal(actors[1].character.stats.cubes, 308);
 actors[1].character.dispose();
 
 // Check the actual YSM wheel clips for both outfits, including face reset.
@@ -296,6 +296,7 @@ for (const [folder, preset] of [
   ["pink_bun_winefox_square_eyes", ""],
   ["pink_bun_winefox_white_square_eyes", "white"],
   ["satou_aunt", "aunt"],
+  ["saotome_noa", "noa"],
 ]) {
   const dist = path.join(root, "dist");
   const read = (directory, file) =>
@@ -318,12 +319,22 @@ for (const [folder, preset] of [
     fs.readFileSync(path.join(model, texture)),
   );
 
+  // Every bone must return to its first pose when the standing loop restarts.
+  const length = main.idle.animation_length;
+  const first = poseFor(main, "idle", 0, { layerTime: 0 });
+  for (const [bone, channels] of poseFor(main, "idle", length, { layerTime: 0 }))
+    for (const [kind, value] of Object.entries(channels))
+      [].concat(value).forEach((axis, index) => {
+        const start = [].concat(first.get(bone)[kind])[index];
+        assert(Math.abs(axis - start) < 1e-3, `${folder}: idle ${bone} ${kind} jumps at the loop`);
+      });
+
   const clip = "fly";
   const duration = main[clip].animation_length;
   const state = { clip, elapsed: duration - 0.0001, rate: 1, loop: true, playing: true };
   const rotation = (clock) =>
     poseFor(main, clip, clock.elapsed, { layerTime: clock.layerTime })
-      .get(preset === "aunt" ? "bone34" : "Bangs").rotation;
+      .get(["aunt", "noa"].includes(preset) ? "bone34" : "Bangs").rotation;
   const before = rotation(state);
   advance(state, 0.0002, duration);
   assert(rotation(state).every((axis, index) => Math.abs(axis - before[index]) < 0.02),

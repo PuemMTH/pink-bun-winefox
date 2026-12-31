@@ -9,6 +9,7 @@ for (const [folder, destination, preview] of [
   ["pink_bun_winefox_square_eyes", assets, "preview.png"],
   ["pink_bun_winefox_white_square_eyes", path.join(assets, "white"), "preview-white.png"],
   ["satou_aunt", path.join(assets, "aunt")],
+  ["saotome_noa", path.join(assets, "noa"), "preview-noa.png"],
 ]) {
   const model = path.join(root, "dist", folder);
   if (!fs.existsSync(path.join(model, "ysm.json")))

@@ -415,6 +415,9 @@ for (const side of ["Left", "Right"]) {
     assert.equal(animations[clip].bones[side + "EyelidBase"].scale, 1);
   }
 }
+// Gun and carry clips never mention the sprint face, so its default must be hidden.
+for (const n of ["CustomRunFace", "CustomRunIrisLeft", "CustomRunIrisRight"])
+  assert.equal(animations.pre_parallel0.bones[n].scale, 0);
 assert.equal(animations.run.bones.CustomRunFace.scale, 1);
 assert.equal(animations.run.bones.Mouth.scale, 0);
 assert.equal(animations.idle.bones.CustomRunFace.scale, 0);
@@ -655,65 +658,154 @@ for (const [suffix, outfitTip] of [
   }
 }
 
-const auntFolder = path.join(repo, "dist", "satou_aunt");
-const auntVendor = path.join(repo, "vendor", "winefox-matured");
-const auntInfo = readModel(auntFolder, "ysm.json");
-const auntSource = readModel(auntVendor, "ysm.json");
-assert.deepEqual(auntInfo.metadata, {
-  name: "Satou's Aunt",
-  tips: "Pink Dress · Lavender Braid",
-  license: auntSource.metadata.license,
-});
-const { model: auntModel, animation: auntAnimation, texture: auntTextures } =
-  auntInfo.files.player;
-for (const file of [
-  ...Object.values(auntModel),
-  ...Object.values(auntAnimation),
-  ...auntTextures.map((texture) => texture.uv),
-  "ATTRIBUTION.md",
-  "LICENSE",
+// The lower blazer hem used to swing through the skirt in the wheel poses.
+for (const q of by.jk2.cubes)
+  assert(q.origin[1] >= 20, "The blazer hem reaches into the skirt again");
+
+// Wheel expressions must stay distinguishable: compare their painted tiles.
+{
+  const folder = path.join(repo, "dist/pink_bun_winefox_square_eyes");
+  const { width, pixels } = require("./png.cjs").read(
+    path.join(folder, "textures/pink_bun.png"),
+  );
+  const rig = readModel(folder, "models/main.json")["minecraft:geometry"][0].bones;
+  const tile = (index) => {
+    const { uv, uv_size } = rig.find(({ name }) => name === `CustomExpression${index}`)
+      .cubes[0].uv.north;
+    return Array.from({ length: uv_size[0] * uv_size[1] }, (_, i) =>
+      pixels.readUInt32LE(
+        ((uv[1] + Math.floor(i / uv_size[0])) * width + uv[0] + (i % uv_size[0])) * 4,
+      ),
+    );
+  };
+  const tiles = Array.from({ length: 8 }, (_, index) => tile(index));
+  for (let a = 0; a < 8; a++)
+    for (let b = a + 1; b < 8; b++) {
+      const changed = tiles[a].filter((texel, i) => texel !== tiles[b][i]).length;
+      assert(changed >= 20, `Expressions ${a} and ${b} differ by only ${changed} texels`);
+    }
+}
+
+// The characters built on the Matured Wine Fox rig share one set of checks.
+const maturedVendor = path.join(repo, "vendor", "winefox-matured");
+// Aiming closes the left eye only and leaves the inherited gun poses alone.
+const aim = require("../src/aim-wink.cjs");
+for (const [vendor, ids] of [
+  [path.join(repo, "vendor", "winefox-jk"), ["pink_bun_winefox", "pink_bun_winefox_square_eyes", "pink_bun_winefox_white", "pink_bun_winefox_white_square_eyes"]],
+  [maturedVendor, ["satou_aunt", "saotome_noa"]],
+])
+  for (const id of ids) {
+    const folder = path.join(repo, "dist", id);
+    const { model, animation } = readModel(folder, "ysm.json").files.player;
+    const names = new Set(readModel(folder, model.main)["minecraft:geometry"][0].bones.map(({ name }) => name));
+    const guns = readModel(folder, animation.tac).animations;
+    const originals = readModel(vendor, animation.tac).animations;
+    // A closed eye must rest inside the eye it covers, never on its bottom edge.
+    const rest = new Map(readModel(folder, model.main)["minecraft:geometry"][0].bones.map((bone) => [bone.name, bone]));
+    for (const side of ["Left", "Right"]) {
+      const [{ origin, size }] = rest.get(`${side}Eyelid`).cubes;
+      const lash = rest.get(`${side}Eyebrow`).cubes;
+      const middle = (Math.min(...lash.map((q) => q.origin[1])) + Math.max(...lash.map((q) => q.origin[1] + q.size[1]))) / 2;
+      for (const file of Object.values(animation))
+        for (const [clip, { bones = {} }] of Object.entries(readModel(folder, file).animations ?? {})) {
+          const drops = [];
+          JSON.stringify(bones[`${side}Eyebrow`]?.position ?? 0, (_, v) => (Array.isArray(v) && typeof v[1] === "number" && drops.push(v[1]), v));
+          for (const drop of drops) {
+            const height = (middle + drop - origin[1]) / size[1];
+            assert(height > 0.2, `${id}: ${clip} closes the ${side} eye too low (${height.toFixed(2)})`);
+          }
+        }
+    }
+    for (const clip of aim.clips) {
+      assert.deepEqual(guns[clip].bones.LeftEyelid, { scale: [1, 0, 1] }, `${id}: ${clip} leaves the left eye open`);
+      assert(!Object.keys(guns[clip].bones).some((bone) => /^RightEye/.test(bone)), `${id}: ${clip} moves the sighting eye`);
+      for (const bone of Object.keys(aim.tracks)) {
+        assert(names.has(bone), `${id}: missing ${bone}`);
+        delete guns[clip].bones[bone];
+      }
+    }
+    assert.deepEqual(guns, originals, `${id}: gun poses changed`);
+  }
+const maturedSource = readModel(maturedVendor, "ysm.json");
+for (const [id, name, tips, prefix] of [
+  ["satou_aunt", "Satou's Aunt", "Pink Dress · Lavender Braid", "AuntExpression"],
+  ["saotome_noa", "Saotome Noa", "Office Wear · Pink and Navy Bob", "NoaExpression"],
 ]) {
-  const entry = fs.statSync(path.join(auntFolder, file));
-  assert(
-    entry.isFile() && entry.size > 0,
-    `Aunt package has an empty or invalid resource: ${file}`,
+  const folder = path.join(repo, "dist", id);
+  const info = readModel(folder, "ysm.json");
+  assert.deepEqual(info.metadata, {
+    name,
+    tips,
+    license: maturedSource.metadata.license,
+  });
+  const { model, animation, texture: textures } = info.files.player;
+  for (const file of [
+    ...Object.values(model),
+    ...Object.values(animation),
+    ...textures.map(({ uv }) => uv),
+    "ATTRIBUTION.md",
+    "LICENSE",
+  ]) {
+    const entry = fs.statSync(path.join(folder, file));
+    assert(
+      entry.isFile() && entry.size > 0,
+      `${name}: package has an empty or invalid resource: ${file}`,
+    );
+  }
+  const geometry = readModel(folder, model.main)["minecraft:geometry"][0];
+  const bones = new Map(geometry.bones.map((bone) => [bone.name, bone]));
+  assert.equal(
+    bones.get("ElytraLocator")?.parent,
+    "Elytra",
+    `${name}: Elytra wing attachment is missing`,
+  );
+  const clips = readModel(folder, animation.main).animations;
+  const originalClips = readModel(
+    maturedVendor,
+    maturedSource.files.player.animation.main,
+  ).animations;
+  for (const clip of ["elytra_fly", "fly"]) {
+    const pose = clips[clip];
+    assert(
+      pose?.loop === true &&
+        Number.isFinite(pose.animation_length) &&
+        pose.animation_length > 0,
+      `${name}: invalid flight loop: ${clip}`,
+    );
+    assert.notDeepEqual(
+      pose,
+      originalClips[clip],
+      `${name}: using the original flight clip: ${clip}`,
+    );
+    const tracks = Object.keys(pose.bones ?? {});
+    assert(tracks.length > 0, `${name}: flight clip has no bone tracks: ${clip}`);
+    for (const bone of tracks)
+      assert(bones.has(bone), `${name}: ${clip} targets unknown bone ${bone}`);
+  }
+  for (const { name: bone, parent } of geometry.bones)
+    if (parent) assert(bones.has(parent), `${name}: bone ${bone} lost its parent ${parent}`);
+  const texture = require("./png.cjs").read(path.join(folder, textures[0].uv));
+  for (const file of Object.values(model))
+    for (const { description } of readModel(folder, file)["minecraft:geometry"])
+      assert.deepEqual(
+        [description.texture_width, description.texture_height],
+        [texture.width, texture.height],
+        `${file} does not match the texture size of ${name}`,
+      );
+  assert(texture.width <= 512, `${name}: texture was not repacked`);
+  const extra = readModel(folder, animation.extra).animations;
+  const [wheel] = info.properties.extra_animation_classify;
+  assert.equal(info.properties.extra_animation[`#${wheel.id}`], "Expressions");
+  for (const clip of Object.keys(wheel.extra_animation)) {
+    const moved = Object.keys(extra[clip].bones).filter((bone) => bone.startsWith(prefix));
+    assert(moved.length === 1 && bones.has(moved[0]), `${name}: wheel face ${clip} is incomplete`);
+  }
+  assert.deepEqual(
+    clips.elytra_fly.bones.Root,
+    originalClips.elytra_fly.bones.Root,
+    `${name}: Elytra flight must preserve the native root transform`,
   );
 }
-const auntGeometry = readModel(auntFolder, auntModel.main)["minecraft:geometry"][0];
-const auntBones = new Map(auntGeometry.bones.map((bone) => [bone.name, bone]));
-assert.equal(
-  auntBones.get("ElytraLocator")?.parent,
-  "Elytra",
-  "Aunt's Elytra wing attachment is missing",
-);
-const auntClips = readModel(auntFolder, auntAnimation.main).animations;
-const originalAuntClips = readModel(
-  auntVendor,
-  auntSource.files.player.animation.main,
-).animations;
-for (const clip of ["elytra_fly", "fly"]) {
-  const pose = auntClips[clip];
-  assert(
-    pose?.loop === true &&
-      Number.isFinite(pose.animation_length) &&
-      pose.animation_length > 0,
-    `Invalid Aunt flight loop: ${clip}`,
-  );
-  assert.notDeepEqual(
-    pose,
-    originalAuntClips[clip],
-    `Aunt is using the original flight clip: ${clip}`,
-  );
-  const bones = Object.keys(pose.bones ?? {});
-  assert(bones.length > 0, `Aunt flight clip has no bone tracks: ${clip}`);
-  for (const bone of bones)
-    assert(auntBones.has(bone), `Aunt ${clip} targets unknown bone ${bone}`);
-}
-assert.deepEqual(
-  auntClips.elytra_fly.bones.Root,
-  originalAuntClips.elytra_fly.bones.Root,
-  "Aunt's Elytra flight must preserve the native root transform",
-);
 
 console.log(
   JSON.stringify({ bowSamples, bowClearanceFromVest: -2.45 - bowBack }),
