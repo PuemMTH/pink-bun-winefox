@@ -111,6 +111,7 @@ After installing, run `/ysm model reload` in Minecraft. The installer saves prev
 - **สีหน้าในวงล้อและชุดเชิ้ตขาว:** `src/expressions.cjs` และ `src/white-outfit.cjs`
 - **ผมด้านหลัง:** `src/hair-back.cjs`
 - **ท่ายืนปกติ (idle) ของทุกตัว:** `src/idle.cjs`
+- **ท่าที่เติมให้ครบทุกตัว:** `src/fill-clips.cjs` และ `vendor/ysm-default/`
 - **สีหน้าของ Aunt และ Noa:** `src/aunt-faces.cjs` และ `src/noa-faces.cjs`
 - **หัวและชุดของ Noa:** `src/noa-head.cjs` และ `src/noa-outfit.cjs`
 - **ต้นขาและผ้าชั้นในของกระโปรง:** `src/skirt-fix.cjs`
@@ -120,7 +121,7 @@ After installing, run `/ysm model reload` in Minecraft. The installer saves prev
 
 ## เครดิตและสิทธิ์ใช้งาน
 
-เครดิตและลิงก์ผู้สร้างฐานโมเดล Wine Fox JK อยู่ใน `ATTRIBUTION.md` ที่แนบในทุก ZIP ข้อมูลต้นฉบับอยู่ใน `vendor/winefox-jk/ysm.json`
+เครดิตและลิงก์ผู้สร้างฐานโมเดล Wine Fox JK อยู่ใน `ATTRIBUTION.md` ที่แนบในทุก ZIP ข้อมูลต้นฉบับอยู่ใน `vendor/winefox-jk/ysm.json` ท่าที่ฐานเดิมไม่มีมาจากโมเดล Default ของ Yes Steve Model ซึ่งเผยแพร่แบบ CC 0
 
 โมเดลและทรัพยากรดัดแปลงเผยแพร่ตาม **CC BY-NC-SA 4.0**: ให้เครดิต ใช้แบบไม่ใช่เชิงพาณิชย์ และเผยแพร่งานดัดแปลงภายใต้สัญญาเดียวกัน ดู [LICENSE](LICENSE) และ [ATTRIBUTION.md](ATTRIBUTION.md)
 

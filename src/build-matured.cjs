@@ -61,6 +61,11 @@ module.exports = function buildMatured({ folder, zip, name, tips, changes, right
   geometry.description.identifier = `geometry.${folder}`;
   arm["minecraft:geometry"][0].description.identifier = `geometry.${folder}_arm`;
   dress({ geo, arm, atlas, width, height, animations, extra, manifest });
+  // The photo poses are the same presets Satou's wheel offers.
+  const { makePhotoAnimations, photoPoseLabels } = require("../viewer/photo-poses.mjs");
+  Object.assign(extra.animations, makePhotoAnimations(animations.animations, geometry.bones.map(({ name }) => name)));
+  manifest.properties.extra_animation["#photos"] = "Photo Poses";
+  manifest.properties.extra_animation_classify.push({ id: "photos", extra_animation: photoPoseLabels });
   const { glide, creative } = require("./aunt-flight.cjs")(animations.animations.elytra_fly);
   animations.animations.elytra_fly = glide;
   animations.animations.fly = creative;
@@ -96,12 +101,18 @@ module.exports = function buildMatured({ folder, zip, name, tips, changes, right
       }
     }
 
+  const current = {
+    [player.animation.main]: animations,
+    [player.animation.extra]: extra,
+    [player.animation.tac]: guns,
+  };
+  const fillClips = require("./fill-clips.cjs");
+  Object.assign(current, fillClips({ player, geo, read: (file) => current[file] ?? read(file) }).files);
+
   // Drop bones that hold nothing, move nothing and are not attachment points.
   const animated = new Set(
     Object.values(player.animation).flatMap((file) =>
-      Object.values(file === player.animation.main ? animations.animations
-        : file === player.animation.extra ? extra.animations
-          : read(file).animations ?? {}).flatMap((clip) => Object.keys(clip.bones ?? {}))),
+      Object.values((current[file] ?? read(file)).animations ?? {}).flatMap((clip) => Object.keys(clip.bones ?? {}))),
   );
   const used = new Set();
   for (const bone of geometry.bones)
@@ -118,9 +129,7 @@ module.exports = function buildMatured({ folder, zip, name, tips, changes, right
   write("ysm.json", manifest);
   write(player.model.main, geo);
   write(player.model.arm, arm);
-  write(player.animation.main, animations);
-  write(player.animation.extra, extra);
-  write(player.animation.tac, guns);
+  for (const [file, clips] of Object.entries(current)) write(file, clips);
   require("./closed-lash.cjs").closedLash(output);
   png.write(path.join(output, texture), packed.size, packed.size, packed.pixels);
   fs.copyFileSync(path.join(root, "LICENSE"), path.join(output, "LICENSE"));
@@ -130,7 +139,7 @@ module.exports = function buildMatured({ folder, zip, name, tips, changes, right
       "This fan model adapts **Matured Wine Fox (大酒狐), variant `13_matured`**, bundled with [Yes Steve Model](https://modrinth.com/mod/yes-steve-model).\n\n" +
       authors.map(({ name, role, contact }) => `- ${name} (${role}) · ${Object.values(contact).join(" · ")}`).join("\n") +
       "\n\nThe base and adaptation use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE. The original source metadata is preserved in the development repository.\n\n" +
-      `Changes include ${changes}. The left eye closes while aiming a gun, and closed eyes sit higher. ${rights} Character rights remain with their respective owners.\n`,
+      `${fillClips.CREDIT} ${fillClips.BIPLANE_CREDIT}\n\nChanges include ${changes}. The left eye closes while aiming a gun, and closed eyes sit higher. ${rights} Character rights remain with their respective owners.\n`,
   );
   console.log(`Built ${name}: ${output}`);
   if (process.argv.includes("--pack"))

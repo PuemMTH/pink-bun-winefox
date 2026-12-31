@@ -336,6 +336,14 @@ for (const clip of Object.values(extra.animations)) {
     clip.bones[bone.name] = { scale: 0 };
 }
 Object.assign(extra.animations, wheelFaces, wheelPhotos);
+// Being hit used the fox's own open mouth, an orange block on this face. Show the
+// drawn surprised face instead, just in front of any face chosen on the wheel.
+{
+  const { bones: hit } = animations.animations.attacked;
+  delete hit.jingya;
+  for (const [name, pose] of Object.entries(wheelFaces.face_surprised.bones))
+    hit[name] = pose.position ? { position: [0, 0, pose.position[2] - 0.04] } : { ...pose };
+}
 require("./arm-fit.cjs")(extra.animations);
 Object.assign(meta.properties.extra_animation, {
   extra0: "Toggle Ribbon",
@@ -346,14 +354,25 @@ meta.properties.extra_animation_classify = [
   { id: "faces", extra_animation: expressions },
   { id: "photos", extra_animation: photoPoseLabels },
 ];
+const guns = read(meta.files.player.animation.tac);
+require("./aim-wink.cjs").aimWink(guns);
+const fillClips = require("./fill-clips.cjs");
+const fill = (manifest, shape, main) => {
+  const { player } = manifest.files;
+  const current = { [player.animation.main]: main, [player.animation.extra]: extra, [player.animation.tac]: guns };
+  const { files } = fillClips({ player, geo: shape, read: (file) => current[file] ?? read(file) });
+  main.animations = files[player.animation.main].animations;
+  return files;
+};
+// The white outfit fills its own copy: its hem moves differently from the skirt.
+const unfilledMeta = structuredClone(meta);
+const unfilledAnimations = structuredClone(animations);
+const schoolFiles = fill(meta, geo, animations);
 write("ysm.json", meta);
 write("models/main.json", geo);
 write("models/arm.json", arm);
-write(meta.files.player.animation.main, animations);
 write(meta.files.player.animation.extra, extra);
-const guns = read(meta.files.player.animation.tac);
-require("./aim-wink.cjs").aimWink(guns);
-write(meta.files.player.animation.tac, guns);
+for (const [file, clips] of Object.entries(schoolFiles)) write(file, clips);
 for (let y = 0; y < 256; y++)
   assert(
     atlas
@@ -426,7 +445,8 @@ fs.appendFileSync(
 );
 fs.appendFileSync(
   path.join(out, "ADAPTATION.txt"),
-  "Revision: refined lash and mouth colors, back hair shading and trailing lock motion, fitted the school collar and posed the skirt joins for swimming and crouching.\nRevision: replaced the wide open mouth with a single small pixel cutout, preserving the inherited jump and expression timing.\nRevision: the left eye closes while aiming a gun, and the sprint face stays hidden in gun and carry poses. Closed eyes sit higher.\n",
+  "Revision: refined lash and mouth colors, back hair shading and trailing lock motion, fitted the school collar and posed the skirt joins for swimming and crouching.\nRevision: replaced the wide open mouth with a single small pixel cutout, preserving the inherited jump and expression timing.\nRevision: the left eye closes while aiming a gun, and the sprint face stays hidden in gun and carry poses. Closed eyes sit higher.\nRevision: added the held-item, ladder, seat, spell, instrument, Slash Blade, ParCool, SWEM and heavy-weapon poses the base lacks. Being hit shows the drawn surprised face.\n" +
+    `${fillClips.CREDIT}\n`,
 );
 // Previews are independent of the game installation; they do not mutate model files.
 png.write(path.join(out, "textures/pink_bun.png"), W, H, atlas);
@@ -434,7 +454,7 @@ const preview = require("../scripts/preview.cjs");
 
 const whiteGeo = structuredClone(geo);
 const whiteArm = structuredClone(arm);
-const whiteAnimations = structuredClone(animations);
+const whiteAnimations = unfilledAnimations;
 const whiteAtlas = Buffer.from(atlas);
 require("./white-outfit.cjs")({
   geo: whiteGeo,
@@ -446,7 +466,8 @@ require("./white-outfit.cjs")({
 });
 fitUpper({ geo: whiteGeo, atlas: whiteAtlas, width: W, mat, model: "white" });
 whiteGeo["minecraft:geometry"][0].description.identifier += "_white";
-const whiteMeta = structuredClone(meta);
+const whiteMeta = unfilledMeta;
+const whiteFiles = fill(whiteMeta, whiteGeo, whiteAnimations);
 whiteMeta.metadata.tips = "White Shirt";
 fs.cpSync(out, whiteOut, { recursive: true });
 fs.appendFileSync(
@@ -456,7 +477,7 @@ fs.appendFileSync(
 write("ysm.json", whiteMeta, whiteOut);
 write("models/main.json", whiteGeo, whiteOut);
 write("models/arm.json", whiteArm, whiteOut);
-write(whiteMeta.files.player.animation.main, whiteAnimations, whiteOut);
+for (const [file, clips] of Object.entries(whiteFiles)) write(file, clips, whiteOut);
 png.write(path.join(whiteOut, "textures/pink_bun.png"), W, H, whiteAtlas);
 fs.appendFileSync(
   path.join(whiteOut, "ADAPTATION.txt"),
