@@ -11,6 +11,8 @@ Original model metadata declares **CC BY-NC-SA 4.0**. The original metadata is k
 | 星屑海螺 | Animation | https://space.bilibili.com/14975572 · https://afdian.com/a/lucia2048 |
 | 墨染逝羽 | Model | https://space.bilibili.com/5718046 |
 
+Poses the Wine Fox base lacks come from the default model of Yes Steve Model, which its metadata releases under **CC 0**. That metadata, with its authors, is kept at `vendor/ysm-default/ysm.json`.
+
 Mod and documentation: [Yes Steve Model](https://modrinth.com/mod/yes-steve-model), [YSM documentation](https://yesstevemodel.github.io/).
 
 ## Adaptation

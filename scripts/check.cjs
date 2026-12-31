@@ -690,6 +690,8 @@ for (const q of by.jk2.cubes)
 const maturedVendor = path.join(repo, "vendor", "winefox-matured");
 // Aiming closes the left eye only and leaves the inherited gun poses alone.
 const aim = require("../src/aim-wink.cjs");
+const fillClips = require("../src/fill-clips.cjs");
+let filled = 0;
 for (const [vendor, ids] of [
   [path.join(repo, "vendor", "winefox-jk"), ["pink_bun_winefox", "pink_bun_winefox_square_eyes", "pink_bun_winefox_white", "pink_bun_winefox_white_square_eyes"]],
   [maturedVendor, ["satou_aunt", "saotome_noa"]],
@@ -724,8 +726,69 @@ for (const [vendor, ids] of [
         delete guns[clip].bones[bone];
       }
     }
-    assert.deepEqual(guns, originals, `${id}: gun poses changed`);
+    for (const [clip, original] of Object.entries(originals))
+      assert.deepEqual(guns[clip], original, `${id}: gun pose changed: ${clip}`);
+
+    // Every character has every pose, filled from the default set where the base has none.
+    const own = Object.assign({}, ...Object.values(animation).map((file) => readModel(folder, file).animations ?? {}));
+    const inherited = new Set(
+      Object.values(readModel(vendor, "ysm.json").files.player.animation).flatMap((file) =>
+        Object.keys(fs.existsSync(path.join(vendor, file)) ? (readModel(vendor, file).animations ?? {}) : {}),
+      ),
+    );
+    const lowest = fillClips.lowestPoint(rest);
+    for (const clip of fillClips.names) {
+      assert(Object.keys(own[clip]?.bones ?? {}).length, `${id}: missing pose ${clip}`);
+      if (inherited.has(clip)) continue;
+      filled++;
+      for (const bone of Object.keys(own[clip].bones)) assert(names.has(bone), `${id}: ${clip} moves unknown bone ${bone}`);
+      // Shorter legs must not push the body further into the ground than the original pose.
+      for (let i = 0; i <= 24; i++) {
+        const time = ((own[clip].animation_length ?? 0) * i) / 24;
+        const original = fillClips.lowestOriginal(clip, time);
+        if (original === null) break;
+        const sunk = Math.min(original, 0) - lowest(own[clip], time);
+        assert(sunk < 1.5, `${id}: ${clip} sinks ${sunk.toFixed(1)} units into the ground at ${time.toFixed(2)} s`);
+        const raised = lowest(own[clip], time) - Math.max(original, 0);
+        assert(raised < 5.5, `${id}: ${clip} floats ${raised.toFixed(1)} units too high at ${time.toFixed(2)} s`);
+      }
+      // Aunt's four long-dress curtains must flare within natural limits on filled clips.
+      if (id === "satou_aunt") {
+        for (const [panel, axis, limit] of [
+          ["FrontClothe", 0, 90], ["BackClothe", 0, 65], ["LeftClothe", 2, 70], ["RightClothe", 2, 70],
+        ]) {
+          const rot = own[clip].bones[panel]?.rotation;
+          if (!rot) continue;
+          const samples = Array.isArray(rot) ? [rot] : Object.values(rot).map((v) => v.post || v);
+          for (const angles of samples)
+            if (Array.isArray(angles) && typeof angles[axis] === "number")
+              assert(Math.abs(angles[axis]) <= limit, `${id}: ${clip} flips ${panel} past ${limit} deg (${angles[axis]})`);
+        }
+      }
+    }
+    if (id === "satou_aunt") {
+      assert(own["parcool:dodge_left"].bones.LeftClothe?.rotation, "satou_aunt: dodge_left must flare LeftClothe");
+      assert(own["parcool:horizontal_wall_run_left"].bones.BackClothe?.rotation, "satou_aunt: wall_run must flare BackClothe");
+      assert(own["swem:gallop"].bones.LeftClothe?.rotation && own["swem:gallop"].bones.RightClothe?.rotation, "satou_aunt: swem:gallop must flare side curtains");
+      assert(own["iss:stomp"].bones.FrontClothe?.rotation, "satou_aunt: iss:stomp must flare FrontClothe");
+    }
+    // Being hit shows the drawn surprised face on Satou, not the fox's orange mouth.
+    if (rest.get("jingya")?.cubes?.length) {
+      const { bones: hit } = own.attacked;
+      assert(!hit.jingya, `${id}: being hit shows the fox mouth`);
+      assert(hit.Mouth?.scale === 0 && hit.CustomExpression2?.position[2] < -0.42, `${id}: being hit lacks the surprised face`);
+    }
+    // Files the builders only add to must keep every inherited clip; closed eyes sit higher.
+    const withoutLashes = ({ bones = {}, ...clip }) => ({ ...clip, bones: Object.fromEntries(Object.entries(bones).filter(([bone]) => !/Eyebrow$/.test(bone))) });
+    for (const key of ["arm", "carryon", "slashblade", "parcool", "swem", "tlm"]) {
+      const file = readModel(vendor, "ysm.json").files.player.animation[key];
+      if (!file) continue;
+      const kept = readModel(folder, animation[key]).animations;
+      for (const [clip, original] of Object.entries(readModel(vendor, file).animations))
+        assert.deepEqual(withoutLashes(kept[clip]), withoutLashes(original), `${id}: inherited pose changed: ${clip}`);
+    }
   }
+assert(filled > 0, "No pose was filled in");
 const maturedSource = readModel(maturedVendor, "ysm.json");
 for (const [id, name, tips, prefix] of [
   ["satou_aunt", "Satou's Aunt", "Pink Dress · Lavender Braid", "AuntExpression"],
