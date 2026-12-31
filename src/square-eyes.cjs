@@ -151,15 +151,20 @@ module.exports = function applySquareEyes({ geo, animations, atlas, width }) {
       [38, 1],
     ]) {
       for (let x = -4; x <= 4; x++) {
-        const brow = surprised ? 1 : concerned ? 3 + Math.round((side * x) / 4) : 3;
+        const brow = surprised ? 0 : concerned ? 2 + Math.round((side * x) / 2) : 3;
         dot(center + x, brow, faceSwatches.brow);
+        if (concerned) dot(center + x, brow + 1, faceSwatches.brow);
       }
       if (id === "face_closed" || (id === "face_wink" && side < 0)) {
         for (let y = 12; y <= 13; y++)
           for (let x = -7; x <= 7; x++) dot(center + x, y, palette.ink);
         continue;
       }
-      const top = surprised ? 4 : 6;
+      // A smile lowers the lids; worry slants them down toward the temples.
+      const smiling = id === "face_soft_smile";
+      const top = surprised ? 4 : smiling ? 9 : id === "face_spiral_smile" ? 8 : 6;
+      const lid = (x) =>
+        smiling ? Number(Math.abs(x) > 4) : concerned ? Math.max(0, Math.round((side * x) / 3)) : 0;
       const bottom = surprised ? 19 : 18;
       for (let y = top + 2; y <= bottom; y++)
         for (let x = -7; x <= 7; x++) {
@@ -183,7 +188,11 @@ module.exports = function applySquareEyes({ geo, animations, atlas, width }) {
       );
       for (let x = -8; x <= 8; x++)
         for (let y = top + (Math.abs(x) === 8 ? 1 : -1); y <= top + 1; y++)
-          dot(center + x, y, palette.ink);
+          dot(center + x, y + lid(x), palette.ink);
+      // Close the space that a slanted lid leaves above itself.
+      for (let x = -7; x <= 7; x++)
+        for (let y = top - 1; y < top - 1 + lid(x); y++)
+          atlas.fill(0, offset(u + center + x, v + y), offset(u + center + x + 1, v + y));
       for (let y = top + 2; y <= top + 3; y++)
         dot(center + side * 8, y, palette.ink);
     }

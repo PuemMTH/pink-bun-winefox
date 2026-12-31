@@ -2,11 +2,18 @@ const assert = require("node:assert/strict");
 
 const faces = ["north", "south", "east", "west", "up", "down"];
 const palette = {
-  fabric: ["fbf8ff", "f4effb", "ece4f6", "e0d7ee", "d2c5e3", "bdb0d1"],
+  fabric: ["fbf8ff", "f4effb", "e8dff4", "d6cbe8", "c3b5da", "a99bc4"],
   collar: ["fffcff", "f7f2fd", "ede5f7", "ddd1eb", "c9bcdb", "bbaecd"],
   button: ["f4e0df", "d9c3c8", "cbb1bd", "bba0b0", "ad91a3", "9c8096"],
+  shorts: ["8f8ab6", "7d78a5", "706b98", "625d89", "544f78", "464267"],
+  slipper: ["f6bccb", "eda5b9", "dd8ca4", "c97690", "b2627d", "98506a"],
+  sole: ["fff6ea", "f3e6d8", "e5d5c7", "d3c1b5", "bfaca2", "a8968e"],
+  red: ["e0808a", "d56876", "c75567", "b93e56", "a2334a", "8a293e"],
   skin: ["feeede", "fce9da", "fbe5d4", "f8dece", "f2d0bf", "ecc4b4"],
 };
+// The front of the knee is a few flat texels, one shade digit each. They all sit
+// on the thigh, so the mark stays on one texel grid and never crosses the joint.
+const knee = ["1144411", "1155511"];
 const colors = Object.fromEntries(
   Object.entries(palette).map(([material, shades]) => [
     material,
@@ -51,10 +58,27 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
           shade += Number(pattern === "fold" && down > 0.7 && across < 0.55);
           shade += Number(pattern === "seam" && (x === 0 || x === w - 1));
           shade -= Number(across > 0.4 && across < 0.65 && down < 0.3);
+          // Shadows cast by the collar, by the arms and at the bent elbow.
+          shade += Number(pattern === "chest" && y < 2);
+          shade += Number(pattern === "chest" && edge && down < 0.7);
+          shade += Number(pattern === "sleeve" && y < 2 && across > 0.2);
+        }
+        if (material === "slipper") {
+          shade += Number(face === "east" || face === "west");
+          shade += Number(y === h - 1);
         }
         if (material === "skin") {
           shade += Number(face === "east" || face === "west");
-          shade += Number(pattern === "thigh" && down < 0.25);
+          // Ends that open up as the knee bends face the light, so they start
+          // darker to match the leg instead of reading as bright stripes.
+          if (pattern && face === "up") shade = 3;
+          if (pattern && face === "down") shade = 2;
+          if (pattern === "joint" && face === "north") shade = 2;
+          const row = y - (h - knee.length);
+          if (pattern === "thigh" && face === "north" && row >= 0) {
+            assert.equal(knee[row].length, w);
+            shade = Number(knee[row][x]);
+          }
         }
         const pixel = colors[material][Math.max(0, Math.min(5, shade))];
         pixel.copy(atlas, ((v + dy) * width + u + dx) * 4);
@@ -103,7 +127,7 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
   // The upper shirt and its neck details share the animated chest. A separate
   // hip yoke overlaps it at the waist so sitting and crouching can bend the shirt.
   by.jk.cubes = [
-    box([-3.78, 19.85, -2.45], [7.56, 9.7, 4.9]),
+    box([-3.78, 19.85, -2.45], [7.56, 9.7, 4.9], "fabric", "chest"),
     box([-3.4, 29.49, -2.25], [6.8, 0.92, 4.5]),
     box([-1.47, 30.35, -1.44], [2.94, 0.52, 2.89], "skin"),
     box([-1.65, 30.36, 1.26], [3.3, 0.67, 0.39], "collar"),
@@ -116,7 +140,16 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
     box([0.13, 29.58, -2.68], [1.8, 0.93, 0.33], "collar", null, [0, 0, 31]),
     box([-0.27, 20.05, -2.565], [0.54, 9.08, 0.13], "fabric", "seam"),
   ];
-  for (const y of [21.8, 24.1, 26.4, 28.7])
+  // A small ribbon in the school uniform's red ties the two outfits together.
+  by.jk.cubes.push(
+    box([-1.5, 28.55, -2.95], [1.3, 0.85, 0.3], "red", null, [0, 0, 14]),
+    box([0.2, 28.55, -2.95], [1.3, 0.85, 0.3], "red", null, [0, 0, -14]),
+    box([-0.85, 27.35, -2.9], [0.6, 1.4, 0.2], "red", null, [0, 0, -12]),
+    box([0.25, 27.35, -2.9], [0.6, 1.4, 0.2], "red", null, [0, 0, 12]),
+    box([-0.35, 28.6, -3.05], [0.7, 0.7, 0.4], "red"),
+    box([1.25, 24.9, -2.56], [1.9, 2, 0.14], "collar"),
+  );
+  for (const y of [21.8, 24.1, 26.4])
     by.jk.cubes.push(box([-0.18, y, -2.72], [0.36, 0.35, 0.16], "button"));
 
   bones.push({
@@ -164,30 +197,37 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
       box([mirroredX(-0.28, 4.2), 17.62, -2.23], [4.2, 2.05, 3.55]),
       box(
         [mirroredX(0.38, 3.28), 10.55, -1.74],
-        [3.28, 4.48, 3.56],
+        [3.28, 4, 3.56],
         "skin",
         "thigh",
       ),
+      // Short shorts stay inside the hem, so they only show from below.
+      box([mirroredX(0.3, 3.44), 14.35, -1.82], [3.44, 1.7, 3.72], "shorts"),
     ];
-    // All skin above the hem is contained by the opaque cloth on the same bone.
-    const [tail, , , skin] = thigh.cubes;
+    // The shorts are contained by the opaque cloth on the same bone.
+    const [tail, , , , shorts] = thigh.cubes;
     for (const axis of [0, 2]) {
-      assert(skin.origin[axis] > tail.origin[axis]);
+      assert(shorts.origin[axis] > tail.origin[axis]);
       assert(
-        skin.origin[axis] + skin.size[axis] <
+        shorts.origin[axis] + shorts.size[axis] <
           tail.origin[axis] + tail.size[axis],
       );
     }
-    assert(skin.origin[1] + skin.size[1] < tail.origin[1] + tail.size[1]);
+    assert(shorts.origin[1] > tail.origin[1]);
+    assert(shorts.origin[1] + shorts.size[1] < tail.origin[1] + tail.size[1]);
 
     by[side + "LowerLeg"].cubes = [
-      box([mirroredX(0.4, 3.21), 2.38, -1.73], [3.21, 9.17, 3.54], "skin"),
-      // A narrower knee cap keeps the two skin surfaces joined visually
-      // without making the back of the knee square during a deep bend.
-      box([mirroredX(0.55, 2.95), 10.67, -1.5], [2.95, 1.85, 2.9], "skin"),
+      // The shin stops at the knee pivot (y 11.25, z 0.2) and the joint's corners
+      // stay within the thigh's 1.94 front radius, so neither one cuts through
+      // the front of the thigh while the knee bends.
+      box([mirroredX(0.4, 3.21), 3.3, -1.73], [3.21, 7.95, 3.54], "skin", "shin"),
+      box([mirroredX(0.55, 2.95), 9.9, -1.15], [2.95, 2.7, 2.7], "skin", "joint"),
+      box([mirroredX(0.65, 2.71), 1.9, -1.45], [2.71, 1.45, 2.95], "skin"),
     ];
     by[side + "Foot"].cubes = [
-      box([mirroredX(0.39, 3.23), 0.1, -2.74], [3.23, 2.58, 4.57], "skin"),
+      box([mirroredX(0.32, 3.37), 0.05, -2.95], [3.37, 0.5, 4.9], "sole"),
+      box([mirroredX(0.39, 3.23), 0.5, -2.88], [3.23, 1.6, 3.1], "slipper"),
+      box([mirroredX(0.7, 2.61), 0.5, 0.1], [2.61, 1.75, 1.7], "skin"),
     ];
   }
 
@@ -199,7 +239,12 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
           size: [w, h, d],
         } = bone.cubes[0];
         bone.cubes = [
-          box([x - 0.03, y - 0.13, z - 0.05], [w + 0.06, h + 0.2, d + 0.1]),
+          box(
+            [x - 0.03, y - 0.13, z - 0.05],
+            [w + 0.06, h + 0.2, d + 0.1],
+            "fabric",
+            "sleeve",
+          ),
         ];
       } else if (/^(Left|Right)ForeArm$/.test(bone.name)) {
         const hand = bone.cubes.reduce((lowest, cube) =>
@@ -211,7 +256,7 @@ module.exports = function whiteOutfit({ geo, arm, atlas, width, height, animatio
             [x - 0.135, y + 3.04, z - 0.45],
             [3.27, 6.0, 3.9],
             "fabric",
-            "fold",
+            "sleeve",
           ),
           box([x - 0.19, y + 2.47, z - 0.51], [3.38, 1.04, 4.02], "collar"),
           box(hand.origin, hand.size, "skin"),

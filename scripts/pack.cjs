@@ -71,6 +71,7 @@ if (require.main === module) {
     "pink_bun_winefox_square_eyes",
     "pink_bun_winefox_white_square_eyes",
     "satou_aunt",
+    "saotome_noa",
   ])
     pack(
       path.join(root, "dist", name),

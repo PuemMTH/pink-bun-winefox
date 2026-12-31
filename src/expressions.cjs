@@ -74,20 +74,27 @@ function addExpressions(geo, atlas, width) {
       }
     }
 
-    for (let x = -2; x <= 2; x++) {
-      const edge = Math.abs(x) === 2;
-      if (surprised) {
-        dot(24 + x, edge ? 21 : 20, "ink");
-        dot(24 + x, edge ? 22 : 23, "plum");
-        if (!edge) dot(24 + x, 22, "rose");
-      } else {
-        dot(
-          24 + x,
-          21 + (smiling && !edge ? 1 : concerned && edge ? 1 : 0),
-          "ink",
-        );
-      }
-    }
+    // Mouths use the four rows under the eyes and must read from a distance.
+    const mouth = surprised
+      ? ["..####..", ".#pppp#.", ".#prrp#.", "..####.."]
+      : id === "face_spiral_smile"
+        ? ["##......##", ".########.", "..#rrrr#..", "...####..."]
+        : smiling
+          ? ["#........#", "##......##", ".########.", "..######.."]
+          : concerned
+            ? ["..........", "..######..", ".##....##.", "#........#"]
+            : ["......", ".####.", "......", "......"];
+    for (const [row, line] of mouth.entries())
+      for (const [column, symbol] of [...line].entries())
+        if (symbol !== ".")
+          dot(
+            24 - line.length / 2 + column,
+            20 + row,
+            { "#": "ink", p: "plum", r: "rose" }[symbol],
+          );
+    if (id === "face_soft_smile" || id === "face_wink")
+      for (const x of [3, 4, 5, 6, 41, 42, 43, 44])
+        for (const y of [20, 21]) dot(x, y, "glow");
 
     bones.push({
       name,

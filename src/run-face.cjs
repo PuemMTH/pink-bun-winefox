@@ -49,6 +49,10 @@ module.exports = function runFace(geo, animations, add, mat) {
         ]),
       ),
     });
+  // Hidden by default in the lowest layer, because the gun and carry clips stand
+  // in for the main ones and know nothing about this face.
+  for (const { name } of [face, ...irises])
+    animations.animations.pre_parallel0.bones[name] = { scale: 0 };
   // Main locomotion clips own visibility. Blink/look animations remain children of Eyes,
   // so they cannot re-enable the normal eyes while the run face is visible.
   for (const [name, a] of Object.entries(animations.animations)) {

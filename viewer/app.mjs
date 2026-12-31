@@ -118,6 +118,7 @@ async function operation(action) {
     "add-bundled",
     "add-white",
     "add-aunt",
+    "add-noa",
     "duplicate-model",
     "reload",
   ])
@@ -129,7 +130,7 @@ async function operation(action) {
   } finally {
     busy = false;
     $("loading").hidden = true;
-    for (const id of ["open-model", "add-bundled", "add-white", "add-aunt", "reload"])
+    for (const id of ["open-model", "add-bundled", "add-white", "add-aunt", "add-noa", "reload"])
       $(id).disabled = false;
     $("duplicate-model").disabled = !selected();
     $("empty").hidden = models.length > 0;
@@ -667,6 +668,8 @@ $("add-white").onclick = () =>
   operation(async () => addModels([await bundledData("assets/white")]));
 $("add-aunt").onclick = () =>
   operation(async () => addModels([await bundledData("assets/aunt")]));
+$("add-noa").onclick = () =>
+  operation(async () => addModels([await bundledData("assets/noa")]));
 $("duplicate-model").onclick = () =>
   operation(async () => {
     const model = selected();

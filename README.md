@@ -2,19 +2,19 @@
 
 โมเดลตัวละครสำหรับ **Yes Steve Model (YSM)** ดัดแปลงจาก **Wine Fox รุ่นชุดนักเรียน `07_jk`** มีชุดนักเรียนและชุดเชิ้ตขาว ผมชมพูมวยคู่ และสีหน้าตาแดงลายก้นหอยตอนวิ่ง
 
-| ชุดนักเรียน | สีหน้าตอนวิ่ง | เชิ้ตขาว |
-| --- | --- | --- |
-| ![Normal model preview](docs/preview.png) | ![Sprint expression preview](docs/preview-run-face.png) | ![White shirt preview](docs/preview-white.png) |
+| ชุดนักเรียน | สีหน้าตอนวิ่ง | เชิ้ตขาว | Saotome Noa |
+| --- | --- | --- | --- |
+| ![Normal model preview](docs/preview.png) | ![Sprint expression preview](docs/preview-run-face.png) | ![White shirt preview](docs/preview-white.png) | ![Saotome Noa preview](docs/preview-noa.png) |
 
 ภาพด้านบนเป็นพรีวิวจากไฟล์โมเดลด้วยตัวเรนเดอร์ในโปรเจกต์ แสงและท่าทางจริงในเกมอาจต่างออกไป
 
 ## Download and install
 
-1. Download [Satou Matsuzaka · School Uniform · Square Eyes](downloads/pink-bun-winefox-square-eyes.zip?raw=true), [Satou Matsuzaka · White Shirt · Square Eyes](downloads/pink-bun-winefox-white-square-eyes.zip?raw=true), or [Satou's Aunt](downloads/satou-aunt.zip?raw=true).
+1. Download [Satou Matsuzaka · School Uniform · Square Eyes](downloads/pink-bun-winefox-square-eyes.zip?raw=true), [Satou Matsuzaka · White Shirt · Square Eyes](downloads/pink-bun-winefox-white-square-eyes.zip?raw=true), [Satou's Aunt](downloads/satou-aunt.zip?raw=true), or [Saotome Noa](downloads/saotome-noa.zip?raw=true).
 2. Put the ZIP in `<game>/config/yes_steve_model/custom/`. If you already installed that model as a folder, keep one copy.
 3. Run `/ysm model reload` in Minecraft. Press **Y** on Fabric and select the model by name and outfit.
 
-Press **Z** to open the animation wheel. Both Satou outfits have eight facial expressions and six photo poses. The Square Eyes iris highlights and sprint spirals use YSM's `ysmGlow` bones.
+Press **Z** to open the animation wheel. Both Satou outfits have eight facial expressions and six photo poses. Aunt and Noa have four facial expressions each. The Square Eyes iris highlights and sprint spirals use YSM's `ysmGlow` bones.
 
 The models target **YSM 2.6.5 on Minecraft 1.20.1 Fabric**. The previous [school uniform](downloads/pink-bun-winefox.zip?raw=true) and [white shirt](downloads/pink-bun-winefox-white.zip?raw=true) packs are available for comparison.
 
@@ -27,6 +27,10 @@ To compare flight poses across the three models, run `npm run export:viewer -- -
 Use `npm run pack:aunt` to build and pack Aunt on her own. Edit `src/aunt-head.cjs` or `src/aunt-outfit.cjs` for her appearance. Run `npm run export:viewer -- --aunt-review` for turnarounds and frames of her walking, running, and jumping.
 
 Edit `src/aunt-flight.cjs` to change Elytra or Creative flight for Satou’s Aunt. Run `node scripts/export-viewer.cjs --aunt-flight-review <previous-model-folder>` to render the original and alternate poses for comparison.
+
+### Saotome Noa
+
+Saotome Noa, from *Noa-senpai wa Tomodachi* by Enma Akiyama, uses the same Matured rig as Aunt. She wears an open denim jacket, a ruffled blouse with a staff card, a wine mini skirt, tights, and laced boots. Use `npm run pack:noa` to build and pack her on her own.
 
 ## เริ่มพัฒนา
 
@@ -105,6 +109,10 @@ After installing, run `/ysm model reload` in Minecraft. The installer saves prev
 - **ตาก้นหอยและการสลับสีหน้าตอนวิ่ง:** `src/run-face.cjs`
 - **ตาเหลี่ยมและลายก้นหอยของรุ่น Square Eyes:** `src/square-eyes.cjs`
 - **สีหน้าในวงล้อและชุดเชิ้ตขาว:** `src/expressions.cjs` และ `src/white-outfit.cjs`
+- **ผมด้านหลัง:** `src/hair-back.cjs`
+- **ท่ายืนปกติ (idle) ของทุกตัว:** `src/idle.cjs`
+- **สีหน้าของ Aunt และ Noa:** `src/aunt-faces.cjs` และ `src/noa-faces.cjs`
+- **หัวและชุดของ Noa:** `src/noa-head.cjs` และ `src/noa-outfit.cjs`
 - **ต้นขาและผ้าชั้นในของกระโปรง:** `src/skirt-fix.cjs`
 - **กระดูก พื้นผิว และแอนิเมชันต้นฉบับ:** `vendor/winefox-jk/`
 
