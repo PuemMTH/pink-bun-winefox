@@ -41,8 +41,13 @@ module.exports = function noaOutfit({ geo, arm, animations }, { tile, box, decal
     if (middle < 2) return row % 2 ? 3 : 1;
     return shade + Number(column % 4 === 1);
   };
+  // The jacket parts at the waist when the chest bends. Behind the opening the
+  // blouse is painted as jacket, so the gap never shows white at the back.
+  const lining = (t) => ramps.denim[Math.min(4, t.shade + 1)];
   by.UpperBody.cubes = [
-    cloth([-3.7, 24.06, -2.4], [7.4, 6.7, 4.8], "white", lace),
+    // The underside keeps one white row along its front edge (row 0).
+    cloth([-3.7, 24.06, -2.4], [7.4, 6.7, 4.8], "white", (t) =>
+      t.face === "north" || t.face === "up" || (t.face === "down" && t.row === 0) ? lace(t) : lining(t)),
     cloth([-3.6, 30.6, -2.2], [7.2, 1.75, 4.4], "skin", ({ face, row, column, w, shade }) =>
       face === "north" && row === 1 && Math.abs(column + 0.5 - w / 2) > 1 && Math.abs(column + 0.5 - w / 2) < 5
         ? 2 : shade),
@@ -52,7 +57,7 @@ module.exports = function noaOutfit({ geo, arm, animations }, { tile, box, decal
     // Only the front shows the blouse. The other faces match the jacket, which
     // opens a gap above the skirt in a deep crouch.
     cloth([-3.65, 19.82, -2.3], [7.3, 5.0, 4.6], "white", (t) =>
-      t.face === "north" ? lace({ ...t, row: t.row + 2 }) : ramps.denim[Math.min(4, t.shade + 1)]),
+      t.face === "north" ? lace({ ...t, row: t.row + 2 }) : lining(t)),
   ];
   delete by.RichOppai.cubes;
   delete by.RichOppai2.cubes;

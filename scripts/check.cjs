@@ -856,6 +856,21 @@ for (const [id, name, tips, prefix] of [
         `${file} does not match the texture size of ${name}`,
       );
   assert(texture.width <= 512, `${name}: texture was not repacked`);
+  // Bending the chest parts Noa's jacket at the waist. Behind the front edge,
+  // her blouse must be painted as jacket, not white.
+  if (id === "saotome_noa")
+    for (const bone of ["UpperBody", "UpBody"]) {
+      const { uv } = bones.get(bone).cubes[0];
+      for (const face of ["south", "east", "west", "down"]) {
+        const { uv: [u, v], uv_size: [w, h] } = uv[face];
+        for (let y = face === "down" ? 1 : 0; y < h; y++)
+          for (let x = 0; x < w; x++) {
+            const at = ((v + y) * texture.width + u + x) * 4;
+            const [red, , blue] = texture.pixels.subarray(at, at + 3);
+            assert(blue - red > 40, `${name}: the white blouse shows on the ${face} of ${bone}`);
+          }
+      }
+    }
   const extra = readModel(folder, animation.extra).animations;
   const [wheel] = info.properties.extra_animation_classify;
   assert.equal(info.properties.extra_animation[`#${wheel.id}`], "Expressions");
