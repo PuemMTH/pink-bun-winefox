@@ -39,7 +39,7 @@ Keep the Wine Fox bone names and parent relationships used by the original anima
 
 `src/hair-back.cjs` lays 14 locks over the flat back-hair panels. Each lock copies its panel's rotation and pivot, so it follows the inherited hair physics.
 
-Aunt and Noa share `src/build-matured.cjs`; each builder only passes names, credits, and the functions that dress the rig. `src/wheel-faces.cjs` turns the drawings in `src/aunt-faces.cjs` and `src/noa-faces.cjs` into four wheel expressions each. Noa repaints every visible face through `src/cube-kit.cjs`, so she keeps no native texels. The shared build also drops bones that hold no cubes, tracks, or attachment points, and `src/repack.cjs` packs the used texels into the smallest square texture (2048×2048 in the source rig).
+Aunt and Noa share `src/build-matured.cjs`; each builder only passes names, credits, and the functions that dress the rig. `src/wheel-faces.cjs` turns the drawings in `src/aunt-faces.cjs` and `src/noa-faces.cjs` into four wheel expressions each. Noa repaints every visible face through `src/cube-kit.cjs`, so she keeps no native texels. Her blouse is white only at the front: the faces behind it are painted as jacket, because the jacket parts at the waist when her chest bends. The shared build also drops bones that hold no cubes, tracks, or attachment points, and `src/repack.cjs` packs the used texels into the smallest square texture (2048×2048 in the source rig).
 
 The wheel's eight expression clips hide the native eyes and mouth and move one pixel decal forward from inside the head. The six photo clips are generated from `viewer/photo-poses.mjs` and written into `extra.animation.json` during build. This keeps the game files and Model Studio exports on the same authored poses.
 
